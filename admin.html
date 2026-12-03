@@ -1,0 +1,45 @@
+<!DOCTYPE html><html lang="mr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ॲडमिन - अनुसया इन्स्टिट्यूट</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"></head><body>
+<header><h1>अनुसया इन्स्टिट्यूट</h1><p>ॲडमिन पॅनल</p></header>
+<main>
+<div id="out"><h2>ॲडमिन लॉगिन</h2><div class="card"><input id="ae" type="email" placeholder="ईमेल"><input id="ap" type="password" placeholder="पासवर्ड"><button onclick="login()">लॉगिन</button><p id="le" class="err"></p></div></div>
+<div id="in" class="hide">
+<div class="row"><b id="sum"></b><button class="ghost" onclick="auth.signOut()">बाहेर पडा</button></div>
+<div class="tabs" style="margin-top:10px"><button class="on" onclick="tab('s',this)">विद्यार्थी</button><button onclick="tab('m',this)">साहित्य</button><button onclick="tab('e',this)">चौकशी</button></div>
+<div id="s"><div class="card"><input id="sn" placeholder="नाव"><input id="sp" placeholder="मोबाईल नंबर" inputmode="tel"><input id="sw" placeholder="पासवर्ड (किमान 6 अक्षरे)"><select id="sc"></select><input id="sf" placeholder="एकूण फी ₹" inputmode="numeric"><input id="sd" placeholder="भरलेली फी ₹" inputmode="numeric"><button onclick="addS()">विद्यार्थी जोडा</button><p id="sm" class="note"></p></div>
+<input id="q" placeholder="नावाने शोधा" oninput="drawS()"><div id="sl"></div></div>
+<div id="m" class="hide"><div class="card"><input id="mt" placeholder="शीर्षक"><select id="mc"></select><select id="mk"><option>PDF नोट्स</option><option>व्हिडिओ</option></select><input id="ml" placeholder="https:// लिंक (Drive / YouTube)"><button onclick="addM()">साहित्य जोडा</button></div><div id="ml2"></div></div>
+<div id="e" class="hide"><div id="el"></div></div>
+</div></main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+<script>
+var S=[];fillCourses('sc');fillCourses('mc');
+function login(){$('le').textContent='';auth.signInWithEmailAndPassword($('ae').value.trim(),$('ap').value).catch(function(){$('le').textContent='ईमेल किंवा पासवर्ड चुकीचा आहे.'})}
+function tab(t,b){['s','m','e'].forEach(function(x){$(x).classList.toggle('hide',x!=t)});document.querySelectorAll('.tabs button').forEach(function(x){x.classList.remove('on')});b.classList.add('on')}
+function addS(){var n=$('sn').value.trim(),p=$('sp').value.trim(),w=$('sw').value;
+if(!n||!p||w.length<6){$('sm').textContent='नाव, मोबाईल आणि 6+ अक्षरांचा पासवर्ड लिहा.';return}
+var sec;try{sec=firebase.app('sec')}catch(e){sec=firebase.initializeApp(CFG,'sec')}
+sec.auth().createUserWithEmailAndPassword(mail(p),w).then(function(c){
+return db.collection('students').doc(c.user.uid).set({name:n,mobile:p,course:$('sc').value,fee:+$('sf').value||0,paid:+$('sd').value||0,progress:0,at:Date.now()}).then(function(){return sec.auth().signOut()})
+}).then(function(){$('sm').textContent='विद्यार्थी जोडला. लॉगिन: '+p;['sn','sp','sw','sf','sd'].forEach(function(i){$(i).value=''})}).catch(function(e){$('sm').textContent='त्रुटी: '+(e.code=='auth/email-already-in-use'?'हा नंबर आधीच नोंदवलेला आहे':e.message)})}
+function drawS(){var q=$('q').value.trim();$('sum').textContent='एकूण विद्यार्थी: '+S.length;
+$('sl').innerHTML=S.filter(function(s){return s.name.indexOf(q)>-1}).map(function(s){var b=s.fee-s.paid;
+return '<div class="card"><div class="row"><b>'+esc(s.name)+'</b><button class="ghost" onclick="delS(\''+s.id+'\')">काढा</button></div><span class="tag">'+esc(s.course)+'</span> <span class="note">'+esc(s.mobile)+'</span>'
++'<div class="row" style="margin-top:8px"><span>₹'+s.paid+' / ₹'+s.fee+'</span>'+(b>0?'<span class="due">बाकी ₹'+b+'</span>':'<span class="paid">पूर्ण</span>')+'<button onclick="pay(\''+s.id+'\')">फी भरा</button></div>'
++'<div class="row" style="margin-top:8px"><span class="note">प्रोग्रेस '+s.progress+'%</span><span><button class="alt" onclick="prog(\''+s.id+'\',-10)">−</button> <button onclick="prog(\''+s.id+'\',10)">+</button></span></div><div class="bar"><i style="width:'+s.progress+'%"></i></div></div>'}).join('')}
+function find(id){return S.filter(function(s){return s.id==id})[0]}
+function prog(id,v){db.collection('students').doc(id).update({progress:Math.max(0,Math.min(100,find(id).progress+v))})}
+function pay(id){var a=prompt('भरलेली रक्कम ₹');if(a&&+a>0)db.collection('students').doc(id).update({paid:find(id).paid+(+a)})}
+function delS(id){if(confirm('विद्यार्थीची माहिती काढायची? (लॉगिन Firebase मधून वेगळे काढावे लागेल)'))db.collection('students').doc(id).delete()}
+function addM(){var t=$('mt').value.trim(),l=$('ml').value.trim();if(!t||!safeUrl(l)){alert('शीर्षक आणि https:// ने सुरू होणारी लिंक लिहा');return}
+db.collection('materials').add({title:t,course:$('mc').value,kind:$('mk').value,link:l,at:Date.now()}).then(function(){$('mt').value='';$('ml').value=''})}
+auth.onAuthStateChanged(function(u){$('out').classList.toggle('hide',!!u);$('in').classList.toggle('hide',!u);if(!u)return;
+db.collection('students').onSnapshot(function(q){S=q.docs.map(function(d){var x=d.data();x.id=d.id;return x});drawS()},function(){alert('हे खाते ॲडमिन नाही.');auth.signOut()});
+db.collection('materials').onSnapshot(function(q){$('ml2').innerHTML=q.docs.map(function(d){var m=d.data();return '<div class="card row"><div><b>'+esc(m.title)+'</b><br><span class="tag">'+esc(m.course)+' · '+esc(m.kind)+'</span></div><button class="ghost" onclick="db.collection(\'materials\').doc(\''+d.id+'\').delete()">काढा</button></div>'}).join('')});
+db.collection('enquiries').orderBy('at','desc').onSnapshot(function(q){$('el').innerHTML=q.empty?'<p class="note">अजून चौकशी नाही.</p>':q.docs.map(function(d){var e=d.data();return '<div class="card row"><div><b>'+esc(e.name)+'</b><br><span class="tag">'+esc(e.course)+'</span></div><a class="btn" href="tel:'+esc(e.phone)+'">'+esc(e.phone)+'</a></div>'}).join('')})});
+</script></body></html>

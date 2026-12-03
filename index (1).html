@@ -1,0 +1,43 @@
+<!DOCTYPE html><html lang="mr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>अनुसया कॉम्प्युटर आणि टायपिंग इन्स्टिट्यूट</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"></head><body>
+<header><h1>अनुसया कॉम्प्युटर आणि टायपिंग इन्स्टिट्यूट</h1><p>विद्यार्थी पोर्टल</p></header>
+<main>
+<div id="out">
+<h2>विद्यार्थी लॉगिन</h2>
+<div class="card"><input id="lm" placeholder="मोबाईल नंबर" inputmode="tel"><input id="lp" type="password" placeholder="पासवर्ड">
+<button onclick="login()">लॉगिन</button><p id="le" class="err"></p></div>
+<div class="grid"><a class="btn" href="tel:9764047804">📞 कॉल करा</a><a class="btn alt" target="_blank" href="https://wa.me/919764047804?text=नमस्कार, मला कोर्सची माहिती हवी आहे">WhatsApp</a></div>
+<h2>आमचे कोर्सेस</h2><div id="cl"></div>
+<h2>चौकशी करा</h2>
+<div class="card"><input id="en" placeholder="तुमचे नाव"><input id="ep" placeholder="मोबाईल नंबर" inputmode="tel"><select id="ec"></select><button onclick="enq()">चौकशी पाठवा</button><p id="em" class="note"></p></div>
+</div>
+<div id="in" class="hide">
+<div class="row"><h2 id="nm"></h2><button class="ghost" onclick="auth.signOut()">बाहेर पडा</button></div>
+<div class="card"><span class="tag" id="cr"></span>
+<div class="row" style="margin-top:8px"><span id="fe"></span><span id="fs"></span></div>
+<p class="note" style="margin:10px 0 0">प्रोग्रेस: <b id="pg"></b></p><div class="bar"><i id="pb"></i></div></div>
+<h2>नोट्स आणि व्हिडिओ</h2><div id="mt"></div>
+</div></main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+<script>
+fillCourses('ec');$('cl').innerHTML=COURSES.map(function(c){return '<div class="card">✅ '+c+'</div>'}).join('');
+function login(){$('le').textContent='';auth.signInWithEmailAndPassword(mail($('lm').value),$('lp').value).catch(function(){$('le').textContent='मोबाईल नंबर किंवा पासवर्ड चुकीचा आहे.'})}
+function enq(){var n=$('en').value.trim(),p=$('ep').value.trim();if(!n||!p){$('em').textContent='नाव आणि मोबाईल नंबर लिहा.';return}
+db.collection('enquiries').add({name:n,phone:p,course:$('ec').value,at:Date.now()}).then(function(){$('em').textContent='धन्यवाद! आम्ही लवकरच संपर्क करू.';$('en').value='';$('ep').value=''}).catch(function(){$('em').textContent='पाठवता आले नाही. पुन्हा प्रयत्न करा.'})}
+auth.onAuthStateChanged(function(u){
+$('out').classList.toggle('hide',!!u);$('in').classList.toggle('hide',!u);if(!u)return;
+db.collection('students').doc(u.uid).get().then(function(d){
+if(!d.exists){$('nm').textContent='माहिती सापडली नाही';return}
+var s=d.data(),b=s.fee-s.paid;$('nm').textContent='नमस्कार, '+s.name;$('cr').textContent=s.course;
+$('fe').textContent='फी: ₹'+s.paid+' / ₹'+s.fee;$('fs').innerHTML=b>0?'<span class="due">बाकी ₹'+b+'</span>':'<span class="paid">पूर्ण भरली</span>';
+$('pg').textContent=s.progress+'%';$('pb').style.width=s.progress+'%';
+db.collection('materials').where('course','==',s.course).get().then(function(q){
+$('mt').innerHTML=q.empty?'<p class="note">अजून साहित्य जोडलेले नाही.</p>':q.docs.map(function(x){var m=x.data(),u=safeUrl(m.link);
+return '<div class="card row"><b>'+(m.kind=='व्हिडिओ'?'🎬 ':'📄 ')+esc(m.title)+'</b>'+(u?'<a class="btn" target="_blank" rel="noopener" href="'+esc(u)+'">उघडा</a>':'')+'</div>'}).join('')})
+}).catch(function(){$('nm').textContent='माहिती मिळवता आली नाही'})});
+</script></body></html>
